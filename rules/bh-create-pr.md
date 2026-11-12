@@ -89,3 +89,8 @@ EOF
 ```
 
 생성 완료 시 발급된 PR URL(`https://bitbucket.org/.../pull-requests/XXX`)을 사용자에게 보고한다.
+
+## 알려진 함정 (2026-11 실측)
+
+- **`-b main` 은 뒤처진 로컬 `main` 으로 해석될 수 있다.** 원격이 앞서 있으면 PR 에 남의 커밋이 섞여 보인다. 기준은 `-b origin/main` 으로 지정하고, 생성 전 `--context` 의 `commits`·`diff_stat` 이 의도한 범위인지 확인한다.
+- **PR 생성 단계(python heredoc 호출)에서 exit 137 로 종료된 사례가 있다.** 원인은 미확인이다. 재시도하기 전에 PR 이 이미 만들어졌는지 확인하고(중복 생성 방지), 반복되면 `~/.agents/scripts/bh-bitbucket-api.sh` 로 직접 생성하되 CLI 를 쓰지 못한 사실을 사용자에게 밝힌다.
