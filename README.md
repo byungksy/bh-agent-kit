@@ -102,6 +102,28 @@ done
 | `hooks/bitbucket-api.sh` | — (CLI 래퍼) | Bitbucket Cloud·Confluence Wiki API 래퍼. Confluence 이미지 업로드, PR 코멘트 연동 |
 | `hooks/hooks.json` | — | 이벤트별 훅 등록 레퍼런스 (`~/.agents/hooks/*.sh` 경로 기준) |
 
+### 훅 스크립트 관계
+
+```mermaid
+flowchart LR
+  subgraph reg["hooks.json 등록 (~/.agents/hooks/)"]
+    E1["beforeSubmitPrompt<br/>프롬프트 제출 시"] --> S1["idle-grill-me-start.sh<br/>.start 시각 기록"]
+    E2["stop<br/>응답 종료 시"] --> S2["idle-grill-me-stop.sh<br/>.stop 기록 후 30초 대기"]
+    S1 -- source --> L["_lib.sh<br/>(repo 미포함)"]
+    S2 -- source --> L
+    S2 -- "30초간 새 입력 없을 때" --> A["agy -p /grill-me"]
+  end
+  subgraph ext["hooks.json 밖"]
+    E3["afterAgentResponse<br/>~/.cursor/hooks.json"] --> S3["show-turn-model.sh"]
+    S3 --> J["~/.cursor/turn-models.jsonl"]
+    R["rules/bh-create-pr.md"] -. 언급 .-> B["bitbucket-api.sh<br/>독립 CLI 래퍼"]
+  end
+```
+
+- `idle-grill-me-start/stop`은 한 쌍이다. start가 남긴 제출 시각이 stop 이후 30초 안에 갱신되면 `/grill-me`를 실행하지 않는다.
+- `show-turn-model.sh`는 `hooks.json`에 없고 `~/.cursor/hooks.json`에 직접 등록한다.
+- `bitbucket-api.sh`는 다른 `.sh`가 호출하지 않는 독립 CLI이며, 저장소 안에서는 `rules/bh-create-pr.md`에서만 언급된다.
+
 ### 훅 설치
 
 `idle-grill-me-*.sh`는 같은 디렉터리의 `_lib.sh`(저장소에 미포함, `~/.agents/hooks/`에 존재)를 `source`한다. 따라서 `~/.agents/hooks/`에 두고 `hooks.json` 기준으로 등록하는 것을 기본으로 한다.
