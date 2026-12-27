@@ -58,6 +58,7 @@ PR 본문은 아래 섹션만 사용한다. 다른 Summary/Changes 템플릿을 
 - **기획 내용**: 2~3문장. migration·후속 작업은 1문장 이내 부가.
 - **작업 내용**: 나열 위주. 표·명령어·파일 경로는 OK.
 - 섹션 제목·순서 변경 금지.
+- **본문 이미지**(근거 이미지·화면 캡처 모두)는 PR과 같은 레포의 Bitbucket Downloads에 올려 링크한다. 사설 IP로 해석되는 사내 호스트(파일 보드·위키)에 두면 리뷰어 화면의 PR 안에서 안 뜬다(Chrome Local Network Access 권한으로 추정) → `bitbucket-api.sh upload-download`
 
 ## 4. 증상·원인 근거 (결함 수정·동작 변경 PR)
 
