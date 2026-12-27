@@ -27,6 +27,11 @@
 #   # 위키에 이미지를 업로드한 후 해당 PR에 이미지 마크다운 코멘트를 즉시 등록
 #   bitbucket-api.sh comment-image     <workspace> <repo> <pr_id> <page_id> <local_image_path> [caption]
 #
+#   # 레포 Downloads에 파일을 업로드하고 URL 및 Markdown 태그 반환
+#   # (bitbucket.org 공개 호스트 — 사설 IP 사내 호스트(위키·파일 보드)와 달리 Chrome LNA 권한이 필요 없음)
+#   # 같은 이름으로 다시 올리면 기존 파일을 덮어쓰므로 고유한 파일명을 쓴다
+#   bitbucket-api.sh upload-download   <workspace> <repo> <local_file_path> [target_filename]
+#
 # 3. 범용 Bitbucket REST API 호출 (PATH는 /2.0 이후 상대경로):
 #   bitbucket-api.sh GET  /repositories/company/project-repo/pullrequests/144
 #   bitbucket-api.sh POST /repositories/company/project-repo/pullrequests/144/comments '{"content":{"raw":"코멘트"}}'
@@ -56,6 +61,7 @@ Usage: bitbucket-api.sh <COMMAND|METHOD> [ARGS...]
 [Image Upload & PR Integration]
   bitbucket-api.sh upload-wiki-image <page_id> <local_image_path> [target_filename]
   bitbucket-api.sh comment-image     <workspace> <repo> <pr_id> <page_id> <local_image_path> [caption]
+  bitbucket-api.sh upload-download   <workspace> <repo> <local_file_path> [target_filename]
 
 [Raw Bitbucket REST API]
   bitbucket-api.sh GET|POST|PUT|DELETE <PATH> [JSON_BODY]
@@ -167,6 +173,43 @@ upload_wiki_image() {
   echo "![${target_filename}](${full_img_url})"
 }
 
+# ── Bitbucket Repository Downloads Upload ─────────────────────
+
+upload_download() {
+  local ws="$1" repo="$2" local_path="$3" target_filename="${4:-}"
+
+  if [ ! -f "$local_path" ]; then
+    echo "Error: Local file not found: $local_path" >&2; return 1
+  fi
+
+  if [ -z "$target_filename" ]; then
+    target_filename="$(basename "$local_path")"
+  fi
+
+  # Downloads API: multipart/form-data POST, 필드명 files (성공 시 201)
+  local upload_url="${BASE_URL}/repositories/${ws}/${repo}/downloads"
+  local response http_code body_text
+  response=$(curl -s -w "\n%{http_code}" -X POST \
+    -u "${EMAIL}:${TOKEN}" \
+    -F "files=@${local_path};filename=${target_filename}" \
+    "$upload_url")
+  http_code=$(echo "$response" | tail -1)
+  body_text=$(echo "$response" | sed '$d')
+
+  if [ "${http_code:-0}" -ge 400 ] 2>/dev/null || [ "${http_code:-0}" -eq 0 ] 2>/dev/null; then
+    echo "HTTP ${http_code}: ${body_text}" >&2
+    return 1
+  fi
+
+  local full_url="https://bitbucket.org/${ws}/${repo}/downloads/${target_filename}"
+  echo "Uploaded to Downloads (HTTP ${http_code}): ${ws}/${repo}" >&2
+  echo "Filename: ${target_filename}" >&2
+  echo "URL: ${full_url}" >&2
+
+  # 반환값으로 Markdown 형식 출력
+  echo "![${target_filename}](${full_url})"
+}
+
 # ── PR Shorthand Functions ────────────────────────────────────
 
 pr_comment() {
@@ -247,6 +290,12 @@ case "$1" in
       echo "Usage: bitbucket-api.sh comment-image <workspace> <repo> <pr_id> <page_id> <local_image_path> [caption]" >&2; exit 1
     fi
     pr_comment_image "$2" "$3" "$4" "$5" "$6" "${7:-}"
+    ;;
+  upload-download)
+    if [ $# -lt 4 ]; then
+      echo "Usage: bitbucket-api.sh upload-download <workspace> <repo> <local_file_path> [target_filename]" >&2; exit 1
+    fi
+    upload_download "$2" "$3" "$4" "${5:-}"
     ;;
   GET|POST|PUT|DELETE)
     if [ $# -lt 2 ]; then
